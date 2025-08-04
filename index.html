@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B - Connecting Vision & Tech</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #0c0c0f;
+            --primary-text: #F5F5F5;
+            --accent-color: #703FFF;
+            --card-bg: rgba(22, 22, 26, 0.6);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --inactive-text: #737373;
+        }
+
+        /* --- BASIC SETUP & SCROLLBAR --- */
+        body {
+            background-color: var(--bg-color);
+            color: var(--primary-text);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--accent-color);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #5a29e4;
+        }
+
+        /* --- 3D CANVAS CONTAINER --- */
+        #threejs-canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1; /* Sits between section BG and content */
+            pointer-events: none; /* Allows mouse events to pass through to content */
+        }
+        
+        #threejs-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            opacity: 0.7; /* Apply opacity to the canvas only */
+        }
+
+        /* --- HEADER / NAVIGATION --- */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 5%;
+            position: fixed;
+            width: 90%;
+            top: 0;
+            left: 0;
+            z-index: 100;
+            transition: background-color 0.3s ease;
+        }
+
+        .logo {
+            font-weight: 800;
+            font-size: 1.5rem;
+            z-index: 101;
+        }
+
+        /* Desktop Navigation */
+        .desktop-nav {
+            display: none; /* Hidden by default, shown on larger screens */
+        }
+        .desktop-nav a {
+            color: var(--primary-text);
+            text-decoration: none;
+            margin: 0 20px;
+            font-weight: 600;
+            transition: color 0.3s ease;
+        }
+        .desktop-nav a:hover {
+            color: var(--accent-color);
+        }
+
+        .btn-quote {
+            background: transparent;
+            border: 1.5px solid var(--primary-text);
+            color: var(--primary-text);
+            padding: 10px 20px;
+            border-radius: 5px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-quote:hover {
+            background: var(--primary-text);
+            color: var(--bg-color);
+        }
+        
+        /* --- MOBILE NAVIGATION (HAMBURGER) --- */
+        .hamburger {
+            display: flex; /* Shown by default, hidden on larger screens */
+            flex-direction: column;
+            justify-content: space-around;
+            width: 2rem;
+            height: 2rem;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            padding: 0;
+            z-index: 101;
+        }
+        .hamburger span {
+            width: 2rem;
+            height: 0.25rem;
+            background: var(--primary-text);
+            border-radius: 10px;
+            transition: all 0.3s linear;
+            position: relative;
+            transform-origin: 1px;
+        }
+        
+        .mobile-nav {
+            position: fixed;
+            top: 0;
+            right: -100%; /* Start off-screen */
+            width: 70%;
+            max-width: 300px;
+            height: 100vh;
+            background: rgba(12, 12, 15, 0.95);
+            backdrop-filter: blur(15px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: right 0.4s ease-in-out;
+            z-index: 102; /* Higher than overlay */
+        }
+        .mobile-nav.open {
+            right: 0;
+        }
+        .mobile-nav a {
+            font-size: 1.5rem;
+            margin: 20px 0;
+            color: var(--primary-text);
+            text-decoration: none;
+            font-weight: 600;
+        }
+        
+        /* Hamburger animation to 'X' */
+        .hamburger.open span:nth-child(1) {
+            transform: rotate(45deg);
+        }
+        .hamburger.open span:nth-child(2) {
+            opacity: 0;
+            transform: translateX(20px);
+        }
+        .hamburger.open span:nth-child(3) {
+            transform: rotate(-45deg);
+        }
+
+        /* Mobile Nav Close Button */
+        .close-btn {
+            position: absolute;
+            top: 20px;
+            right: 25px;
+            background: none;
+            border: none;
+            color: var(--primary-text);
+            font-size: 2.5rem;
+            cursor: pointer;
+        }
+        
+        /* Nav Overlay */
+        .nav-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 101; /* Below mobile nav, above content */
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+        .nav-overlay.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* --- HERO SECTION --- */
+        .hero-section {
+            display: grid;
+            grid-template-columns: 1fr;
+            align-items: center;
+            min-height: 100vh;
+            padding: 100px 5% 50px;
+            gap: 40px;
+            box-sizing: border-box;
+            position: relative;
+            z-index: 2;
+            background-image: url('bg.png');
+            background-size: cover;
+            background-position: center;
+        }
+        
+        .sub-headline {
+            font-size: 0.9rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #BBBBBB;
+        }
+
+        .hero-left, .hero-right {
+            position: relative;
+            z-index: 2;
+        }
+
+        .hero-left h1 {
+            font-size: clamp(3rem, 10vw, 6.5rem);
+            font-weight: 800;
+            line-height: 1.05;
+            text-transform: uppercase;
+            margin: 10px 0;
+            text-shadow: 0 0 20px rgba(0,0,0,0.5);
+            transition: transform 0.3s ease-out; /* For parallax */
+        }
+
+        /* --- RIGHT COLUMN CARD --- */
+        .info-card {
+            background-color: var(--card-bg);
+            padding: clamp(25px, 5vw, 40px); /* Responsive padding */
+            border-radius: 16px;
+            backdrop-filter: blur(15px);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .info-card h2 {
+            font-size: clamp(1.5rem, 4vw, 1.75rem);
+            font-weight: 800;
+            line-height: 1.3;
+            margin-top: 0;
+        }
+        
+        .steps-list {
+            list-style: none;
+            padding: 0;
+            margin-top: 30px;
+        }
+
+        .steps-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            margin-bottom: 25px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .steps-list li svg {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            color: var(--accent-color);
+            margin-top: 2px;
+        }
+        
+        .btn-primary {
+            background-color: var(--accent-color);
+            color: #FFFFFF;
+            padding: 15px 30px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: bold;
+            display: inline-block;
+            margin-top: 20px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: 0 0 15px rgba(112, 63, 255, 0.4);
+        }
+        .btn-primary:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 0 25px rgba(112, 63, 255, 0.7);
+        }
+
+        /* --- TEAM SECTION --- */
+        .team-section {
+            padding: 100px 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            box-sizing: border-box;
+            position: relative;
+            z-index: 2;
+            background-color: var(--bg-color);
+        }
+        .team-section-content {
+            padding: 0 5%;
+            margin-bottom: 40px;
+            max-width: 1200px;
+            width: 90%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .team-headline {
+            font-size: clamp(1rem, 2.5vw, 2rem);
+            font-weight: 800;
+            line-height: 1.2;
+            text-transform: uppercase;
+            margin-top: 10px;
+        }
+        .team-headline span {
+            color: var(--inactive-text);
+            transition: color 0.4s ease-in-out;
+        }
+        .team-headline span.is-visible {
+            color: var(--primary-text);
+        }
+        
+        .team-scroller-wrapper {
+            width: 100%;
+            overflow: hidden;
+            -webkit-mask-image: linear-gradient(to right, transparent, black 20%, black 80%, transparent);
+            mask-image: linear-gradient(to right, transparent, black 20%, black 80%, transparent);
+        }
+        .team-scroller {
+            display: flex;
+            width: fit-content;
+            animation: marquee 30s linear infinite;
+        }
+        .team-scroller:hover {
+            animation-play-state: paused;
+        }
+
+        @keyframes marquee {
+            from { transform: translateX(0%); }
+            to { transform: translateX(-50%); }
+        }
+
+        .team-card {
+            flex: 0 0 auto;
+            width: clamp(280px, 25vw, 350px);
+            margin: 0 15px;
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+        .team-card:hover {
+            transform: scale(1.03);
+        }
+        .team-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .team-card-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 20px;
+            background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+            color: white;
+            opacity: 1;
+            transition: opacity 0.4s ease;
+        }
+        .team-card:hover .team-card-overlay {
+            opacity: 0;
+        }
+        .team-card-name {
+            font-weight: 800;
+            font-size: 1.25rem;
+            margin: 0;
+        }
+        .team-card-title {
+            font-size: 0.9rem;
+            margin: 5px 0 0;
+            color: #ccc;
+        }
+        
+        .team-card-details {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 20px;
+            background: linear-gradient(to top, var(--accent-color), rgba(112, 63, 255, 0.8));
+            color: white;
+            transform: translateY(100%);
+            clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%);
+            transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+        .team-card.active .team-card-details {
+            transform: translateY(0);
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+        }
+        .team-card-details-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .team-card-details-close {
+            background: rgba(0,0,0,0.3);
+            border: none;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            line-height: 30px;
+            text-align: center;
+            cursor: pointer;
+        }
+        .team-card-open-btn {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            border: 1px solid white;
+            color: white;
+            font-size: 2rem;
+            cursor: pointer;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.3s ease;
+        }
+        .team-card:hover .team-card-open-btn {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* --- SERVICES SECTION --- */
+        .services-section {
+            position: relative;
+            z-index: 2;
+            background-color: var(--bg-color);
+        }
+        .services-container {
+            position: relative;
+        }
+        .service-panel {
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: 1fr;
+            align-items: center;
+            padding: 100px 5%;
+            gap: 40px;
+            box-sizing: border-box;
+            position: sticky;
+            top: 0;
+            background-color: var(--bg-color);
+            opacity: 0.7;
+            transform: scale(0.95);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        .service-panel.is-active {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .service-content {
+            max-width: 600px;
+        }
+        .service-content h2 {
+            font-size: clamp(2.5rem, 6vw, 5rem);
+            font-weight: 800;
+            line-height: 1.1;
+            text-transform: uppercase;
+        }
+        .service-content p {
+            font-size: 1rem;
+            line-height: 1.6;
+            max-width: 450px;
+        }
+        .service-graphic {
+            display: none; /* Hidden on mobile */
+            place-items: center;
+        }
+        .service-graphic img {
+            max-width: 100%;
+            height: auto;
+            filter: hue-rotate(240deg) brightness(1.2);
+        }
+
+        /* --- CONNECT SECTION --- */
+        .connect-section {
+            padding: 100px 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+            position: relative;
+            z-index: 2;
+            background-color: var(--bg-color);
+            overflow: hidden;
+        }
+        .connect-marquee {
+            font-size: clamp(4rem, 12vw, 10rem);
+            font-weight: 800;
+            text-transform: uppercase;
+            white-space: nowrap;
+            line-height: 1.1;
+        }
+        .marquee-line {
+            display: flex;
+        }
+        .marquee-line span {
+            display: inline-block;
+            padding: 0 20px;
+        }
+        .marquee-left {
+            animation: marquee-left 40s linear infinite;
+        }
+        .marquee-right {
+            animation: marquee-right 40s linear infinite;
+        }
+        @keyframes marquee-left {
+            from { transform: translateX(-50%); }
+            to { transform: translateX(0%); }
+        }
+        @keyframes marquee-right {
+            from { transform: translateX(0%); }
+            to { transform: translateX(-50%); }
+        }
+        .connect-content {
+            text-align: center;
+            margin-top: 40px;
+            padding: 0 5%;
+        }
+        .connect-content p {
+            max-width: 500px;
+            margin: 20px auto;
+            line-height: 1.6;
+        }
+
+
+        /* --- ANIMATION STYLES --- */
+        .anim-target {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+        }
+        .is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* --- RESPONSIVE BREAKPOINTS --- */
+        @media (min-width: 992px) {
+            .hero-section, .service-panel {
+                grid-template-columns: 55% 40%;
+                gap: 5%;
+            }
+            .service-graphic {
+                display: grid;
+            }
+            .hamburger, .close-btn, .nav-overlay {
+                display: none;
+            }
+            .desktop-nav {
+                display: flex;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="threejs-canvas-container">
+        <canvas id="threejs-canvas"></canvas>
+    </div>
+    
+    <div class="nav-overlay" id="nav-overlay"></div>
+
+    <header>
+        <div class="logo">B2B</div>
+        <nav class="desktop-nav">
+            <a href="#">About Us</a>
+            <a href="#">Cases</a>
+            <a href="#">Blog</a>
+            <a href="#">Contacts</a>
+            <a href="#" class="btn-quote">Get a Quote</a>
+        </nav>
+        <button class="hamburger" id="hamburger-button" aria-label="Open menu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </header>
+    
+    <nav class="mobile-nav" id="mobile-nav-menu">
+        <button class="close-btn" id="close-nav-btn" aria-label="Close menu">&times;</button>
+        <a href="#">About Us</a>
+        <a href="#">Cases</a>
+        <a href="#">Blog</a>
+        <a href="#">Contacts</a>
+        <a href="#" class="btn-quote">Get a Quote</a>
+    </nav>
+
+    <main class="hero-section">
+        <div class="hero-left anim-target" id="anim-text-container">
+            <p class="sub-headline">SOFTWARE DEVELOPMENT PARTNER</p>
+            <h1>CONNECTING<br>VISION & TECH</h1>
+        </div>
+
+        <div class="hero-right anim-target">
+            <div class="info-card">
+                <h2>Your vision, our expertise. 3 steps to ensure your product's success.</h2>
+                <ul class="steps-list">
+                    <li>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18z"></path></svg>
+                        We start by clarifying your vision, defining scope and timelines, then proceed with full transparency.
+                    </li>
+                    <li>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l-2.48-2.48A11.952 11.952 0 0 1 12 2c4.42 0 8.16 2.56 9.95 6.22l-2.6 1.82zM4.05 13.99C4.33 17.41 7.36 20 11 20c1.48 0 2.85-.43 4.01-1.17l2.48 2.48A11.952 11.952 0 0 1 11 22C6.58 22 2.84 19.44 1.05 15.78l2.6-1.82zM12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm0 8c-1.65 0-3-1.35-3-3s1.35-3 3-3 3 1.35 3 3-1.35 3-3 3z"></path></svg>
+                        The product is built using agile methods, with regular updates to ensure it meets your expectations.
+                    </li>
+                    <li>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-7.5-3zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V13H5V6.3l7-3.11v10.8z"></path></svg>
+                        After development, deployment is smooth, with ongoing support to ensure flawless performance.
+                    </li>
+                </ul>
+                <a href="#" class="btn-primary">Book a free consultation →</a>
+            </div>
+        </div>
+    </main>
+
+    <section class="team-section">
+        <div class="team-section-content">
+            <p class="sub-headline">WHY SOLEX?</p>
+            <h2 class="team-headline" id="team-headline">
+                MEET OUR TALENTED TEAM OF 9 DEVELOPERS, DRIVEN BY INNOVATION. LED BY OUR CEO AND SUPPORTED BY AN SDR, WE WORK SEAMLESSLY TO BRING YOUR IDEAS TO LIFE.
+            </h2>
+        </div>
+        <div class="team-scroller-wrapper">
+            <div class="team-scroller" id="team-scroller">
+                <!-- Team cards will be injected here by JS -->
+            </div>
+        </div>
+    </section>
+
+    <section class="services-section">
+        <div class="services-container" id="services-container">
+            <!-- Service panels will be injected here by JS -->
+        </div>
+    </section>
+
+    <section class="connect-section">
+        <div class="connect-marquee">
+            <div class="marquee-line marquee-left">
+                <span>HOW WE CONNECT YOUR</span><span>HOW WE CONNECT YOUR</span>
+            </div>
+            <div class="marquee-line marquee-right">
+                <span>BUSINESS & OUR TECH</span><span>BUSINESS & OUR TECH</span>
+            </div>
+        </div>
+        <div class="connect-content">
+            <p class="sub-headline">GET TO KNOW</p>
+            <p>We start by clarifying your vision, defining scope and timelines, then proceed with full transparency.</p>
+            <a href="#" class="btn-primary">Book a free consultation →</a>
+        </div>
+    </section>
+
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // --- TEAM DATA ---
+        const teamData = [
+            { name: 'Alex Babariko', title: 'Co-founder & CTO', img: 'https://plus.unsplash.com/premium_photo-1727976490109-35c4229b610c?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MXx8YnVzaW5lc3MlMjBtZW4lMjAlMjBtZW58ZW58MHx8MHx8fDA%3D', details: 'Alex is an American entrepreneur and investor. Former president of the Y Combinator business incubator.' },
+            { name: 'Kate Pavlovic', title: 'Co-founder & CTO', img: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8YnVzaW5lc3MlMjAlMjAlMjB3b21lbnxlbnwwfHwwfHx8MA%3D%3D', details: 'Kate leads our tech team with a passion for innovation and scalable architecture.' },
+            { name: 'Olena Hojdson', title: 'Head of Growth', img: 'https://images.unsplash.com/photo-1600275669439-14e40452d20b?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8YnVzaW5lc3MlMjAlMjAlMjB3b21lbnxlbnwwfHwwfHx8MA%3D%3D', details: 'Olena is a strategic thinker, driving our market expansion and user acquisition efforts.' },
+        ];
+        
+        // --- SERVICES DATA ---
+        const servicesData = [
+            {
+                sub: '(FRONTEND/BACKEND/QA)',
+                title: 'Attract Early Adopters',
+                desc: 'Showcase your MVP to captivate early adopters and secure crucial initial funding.',
+                btn: 'Start attracting',
+                img: 'https://images.unsplash.com/photo-1604904612715-47bf9d9bc670?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTB8fGJ1c2luZXNzJTIwZ2lybHxlbnwwfHwwfHx8MA%3D%3D'
+            },
+            {
+                sub: '(FRONTEND/BACKEND/QA)',
+                title: 'Scale Your Success',
+                desc: 'Expand your platform’s capabilities to handle growing user demand and complexity.',
+                btn: 'Start scaling',
+                img: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTR8fGJ1c2luZXNzJTIwZ2lybHxlbnwwfHwwfHx8MA%3D%3D'
+            },
+            {
+                sub: '(FRONTEND/BACKEND/QA)',
+                title: 'Streamline Operations',
+                desc: 'Automate and optimize your processes with custom internal tools and integrations.',
+                btn: 'Start streamlining',
+                img: 'https://images.unsplash.com/photo-1594579254798-868734c3ed32?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MjB8fGJ1c2luZXNzJTIwZ2lybHxlbnwwfHwwfHx8MA%3D%3D'
+            },
+            {
+                sub: '(FRONTEND/BACKEND/QA)',
+                title: 'Enhance User Experience',
+                desc: 'Develop applications that delight your customers and keep them coming back.',
+                btn: 'Start enhancing',
+                img: 'https://images.unsplash.com/photo-1517971129774-8a2b38fa128e?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTl8fGJ1c2luZXNzJTIwZ2lybHxlbnwwfHwwfHx8MA%3D%3D'
+            }
+        ];
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- TEAM CARD INJECTION & INTERACTIVITY ---
+            const teamScroller = document.getElementById('team-scroller');
+            if (teamScroller) {
+                const allTeam = [...teamData, ...teamData, ...teamData, ...teamData]; // Duplicate for infinite scroll
+                allTeam.forEach(member => {
+                    const card = document.createElement('div');
+                    card.className = 'team-card';
+                    card.innerHTML = `
+                        <img src="${member.img}" alt="${member.name}" onerror="this.onerror=null;this.src='https://placehold.co/400x600/1a1a1a/ffffff?text=Image+Not+Found';">
+                        <div class="team-card-overlay">
+                            <h3 class="team-card-name">${member.name}</h3>
+                            <p class="team-card-title">${member.title}</p>
+                        </div>
+                        <div class="team-card-details">
+                            <div class="team-card-details-header">
+                                <div>
+                                    <h3 class="team-card-name">${member.name}</h3>
+                                    <p class="team-card-title">${member.title}</p>
+                                </div>
+                                <button class="team-card-details-close" aria-label="Close details">&times;</button>
+                            </div>
+                            <p>${member.details}</p>
+                        </div>
+                        <button class="team-card-open-btn" aria-label="Open details">+</button>
+                    `;
+                    teamScroller.appendChild(card);
+                });
+
+                const cards = teamScroller.querySelectorAll('.team-card');
+                cards.forEach(card => {
+                    const openBtn = card.querySelector('.team-card-open-btn');
+                    const closeBtn = card.querySelector('.team-card-details-close');
+
+                    openBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        cards.forEach(c => c.classList.remove('active'));
+                        card.classList.add('active');
+                    });
+
+                    closeBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        card.classList.remove('active');
+                    });
+                });
+            }
+
+            // --- SERVICES PANEL INJECTION & ANIMATION ---
+            const servicesContainer = document.getElementById('services-container');
+            if(servicesContainer) {
+                servicesData.forEach(service => {
+                    const panel = document.createElement('div');
+                    panel.className = 'service-panel';
+                    panel.innerHTML = `
+                        <div class="service-content">
+                            <p class="sub-headline">${service.sub}</p>
+                            <h2>${service.title}</h2>
+                            <p>${service.desc}</p>
+                            <a href="#" class="btn-primary">${service.btn}</a>
+                        </div>
+                        <div class="service-graphic">
+                             <img src="${service.img}" alt="${service.title} graphic">
+                        </div>
+                    `;
+                    servicesContainer.appendChild(panel);
+                });
+                
+                const servicePanels = document.querySelectorAll('.service-panel');
+                const serviceObserver = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add('is-active');
+                        } else {
+                            entry.target.classList.remove('is-active');
+                        }
+                    });
+                }, { threshold: 0.5 }); // Trigger when 50% of the panel is visible
+
+                servicePanels.forEach(panel => serviceObserver.observe(panel));
+            }
+            
+            // --- MOBILE NAVIGATION SCRIPT ---
+            const hamburgerButton = document.getElementById('hamburger-button');
+            const mobileNavMenu = document.getElementById('mobile-nav-menu');
+            const closeNavBtn = document.getElementById('close-nav-btn');
+            const navOverlay = document.getElementById('nav-overlay');
+            const mobileNavLinks = mobileNavMenu.querySelectorAll('a');
+
+            function openMobileMenu() {
+                hamburgerButton.classList.add('open');
+                mobileNavMenu.classList.add('open');
+                navOverlay.classList.add('visible');
+            }
+
+            function closeMobileMenu() {
+                hamburgerButton.classList.remove('open');
+                mobileNavMenu.classList.remove('open');
+                navOverlay.classList.remove('visible');
+            }
+
+            hamburgerButton.addEventListener('click', () => {
+                if (mobileNavMenu.classList.contains('open')) {
+                    closeMobileMenu();
+                } else {
+                    openMobileMenu();
+                }
+            });
+
+            closeNavBtn.addEventListener('click', closeMobileMenu);
+            navOverlay.addEventListener('click', closeMobileMenu);
+            mobileNavLinks.forEach(link => {
+                link.addEventListener('click', closeMobileMenu);
+            });
+
+
+            // --- ENTRANCE ANIMATION SCRIPT ---
+            const targets = document.querySelectorAll('.anim-target');
+            const animObserver = new IntersectionObserver((entries, observer) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.1 });
+            targets.forEach(target => animObserver.observe(target));
+
+            // --- SCROLL-BASED TEXT ANIMATION ---
+            const teamHeadline = document.getElementById('team-headline');
+            if (teamHeadline) {
+                const text = teamHeadline.textContent.trim();
+                const words = text.split(/\s+/);
+                teamHeadline.innerHTML = words.map(word => `<span>${word}</span>`).join(' ');
+
+                const wordSpans = teamHeadline.querySelectorAll('span');
+
+                const scrollObserver = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            wordSpans.forEach((span, index) => {
+                                setTimeout(() => {
+                                    span.classList.add('is-visible');
+                                }, index * 50);
+                            });
+                        }
+                    });
+                }, { threshold: 0.5 });
+
+                scrollObserver.observe(teamHeadline);
+            }
+        });
+
+        // --- THREE.JS 3D BACKGROUND SCRIPT ---
+        let scene, camera, renderer, particles;
+        let mouseX = 0, mouseY = 0;
+        let windowHalfX = window.innerWidth / 2;
+        let windowHalfY = window.innerHeight / 2;
+
+        function init3D() {
+            const container = document.getElementById('threejs-canvas-container');
+            
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 1, 10000);
+            camera.position.z = 1000;
+
+            const particleCount = 5000;
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+            const color = new THREE.Color();
+
+            for (let i = 0; i < particleCount; i++) {
+                const x = Math.random() * 2000 - 1000;
+                const y = Math.random() * 2000 - 1000;
+                const z = Math.random() * 2000 - 1000;
+                
+                positions[i * 3] = x;
+                positions[i * 3 + 1] = y;
+                positions[i * 3 + 2] = z;
+
+                const randomColor = Math.random() > 0.9 ? '#703FFF' : '#FFFFFF';
+                color.set(randomColor);
+                colors[i * 3] = color.r;
+                colors[i * 3 + 1] = color.g;
+                colors[i * 3 + 2] = color.b;
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const material = new THREE.PointsMaterial({
+                size: 1.5,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.8
+            });
+
+            particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+
+            const canvas = document.getElementById('threejs-canvas');
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            
+            document.addEventListener('mousemove', onDocumentMouseMove, false);
+            window.addEventListener('resize', onWindowResize, false);
+        }
+
+        function onWindowResize() {
+            windowHalfX = window.innerWidth / 2;
+            windowHalfY = window.innerHeight / 2;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onDocumentMouseMove(event) {
+            mouseX = (event.clientX - windowHalfX) / 2;
+            mouseY = (event.clientY - windowHalfY) / 2;
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            render3D();
+        }
+
+        function render3D() {
+            const time = Date.now() * 0.00005;
+
+            camera.position.x += (mouseX - camera.position.x) * 0.05;
+            camera.position.y += (-mouseY - camera.position.y) * 0.05;
+            camera.lookAt(scene.position);
+
+            particles.rotation.x = time * 0.25;
+            particles.rotation.y = time * 0.5;
+
+            renderer.render(scene, camera);
+        }
+        
+        init3D();
+        animate3D();
+
+        // --- PARALLAX EFFECT FOR HERO TEXT ---
+        const textContainer = document.getElementById('anim-text-container');
+        if (textContainer) {
+            document.addEventListener('mousemove', (event) => {
+                const { clientX, clientY } = event;
+                const x = (clientX / window.innerWidth - 0.5) * 40;
+                const y = (clientY / window.innerHeight - 0.5) * 40;
+                
+                if (window.innerWidth > 992) {
+                    textContainer.style.transform = `translate(${x}px, ${y}px)`;
+                }
+            });
+        }
+    </script>
+</body>
+</html>
